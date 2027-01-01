@@ -4,11 +4,14 @@ import { useActionState } from "react";
 import { createParcelAction, type ParcelFormState } from "@/app/actions/parcels.ts";
 import { SubmitButton } from "./SubmitButton.tsx";
 import { CURRENCIES } from "@/lib/money.ts";
+import { PAYMENT_METHODS } from "@/lib/types.ts";
+import { useState } from "react";
 
 const CITIES = ["Bulawayo", "Harare", "Gweru", "Masvingo", "Mutare", "Kwekwe", "Plumtree", "Gwanda", "Beitbridge", "Victoria Falls"];
 
 export function ParcelForm() {
   const [state, action] = useActionState<ParcelFormState, FormData>(createParcelAction, {});
+  const [paid, setPaid] = useState(true);
   return (
     <form action={action}>
       {state.error && <p className="alert" role="alert">{state.error}</p>}
@@ -71,8 +74,19 @@ export function ParcelForm() {
             </select>
           </label>
         </div>
-        <label className="check"><input type="radio" name="payment" value="paid" defaultChecked style={{ width: "auto" }} /> Paid now</label>
-        <label className="check"><input type="radio" name="payment" value="collect" style={{ width: "auto" }} /> Recipient pays on delivery</label>
+        <label className="check"><input type="radio" name="payment" value="paid" checked={paid} onChange={() => setPaid(true)} style={{ width: "auto" }} /> Paid now</label>
+        <label className="check"><input type="radio" name="payment" value="collect" checked={!paid} onChange={() => setPaid(false)} style={{ width: "auto" }} /> Recipient pays on delivery</label>
+        {paid && (
+          <div className="grid2">
+            <label>
+              Paid by
+              <select id="paidMethod" name="paidMethod" defaultValue="cash">
+                {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </label>
+            <label>Reference (optional)<input id="paidReference" name="paidReference" placeholder="EcoCash or bank reference" /></label>
+          </div>
+        )}
       </fieldset>
 
       <SubmitButton pendingText="Creating label…">Save and print label</SubmitButton>

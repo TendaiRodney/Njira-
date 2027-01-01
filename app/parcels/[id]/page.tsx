@@ -7,7 +7,10 @@ import { baseUrl } from "@/lib/baseUrl.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { formatPhone } from "@/lib/phone.ts";
 import { PARCEL_STATUSES, statusLabel } from "@/lib/types.ts";
-import { getTrip } from "@/lib/store.ts";
+import { getTrip, listMessages, listPayments } from "@/lib/store.ts";
+import { PaymentForm } from "@/components/PaymentForm.tsx";
+import { paymentStatus } from "@/lib/payments.ts";
+import { methodLabel } from "@/lib/types.ts";
 import { DeliverForm } from "@/components/DeliverForm.tsx";
 import { TopBar } from "@/components/TopBar.tsx";
 import { PrintButton } from "@/components/PrintButton.tsx";
@@ -32,6 +35,9 @@ export default async function ParcelPage({
   const created = new Date(parcel.createdAt);
   const trip = parcel.tripId ? await getTrip(user.id, parcel.tripId) : null;
   const feeText = formatMoney(parcel.fee.cents, parcel.fee.currency);
+  const payments = await listPayments(user.id, parcel.id);
+  const pay = paymentStatus(parcel, payments);
+  const messages = (await listMessages(user.id, 500)).filter((m) => m.parcelId === parcel.id);
   const shareText =
     `Your parcel to ${parcel.recipient.name} in ${parcel.recipient.city} is with ${carrier.businessName}. ` +
     `Track it: ${trackUrl}` +
@@ -130,6 +136,57 @@ export default async function ParcelPage({
             <DeliverForm parcelId={parcel.id} collect={parcel.payment === "collect"} feeText={feeText} hasPin={Boolean(parcel.deliveryPin)} />
           </section>
         )}
+
+        <section className="card no-print">
+          <div className="row between">
+            <h2>Payment</h2>
+            <span className={`pill ${pay.status === "paid" ? "ok" : pay.status === "part_paid" ? "expiring" : "expired"}`}>
+              {pay.status === "paid" ? "Paid" : pay.status === "part_paid" ? `Owes ${formatMoney(pay.balanceCents, parcel.fee.currency)}` : "Not paid"}
+            </span>
+          </div>
+          <p className="small muted">Fee {feeText}{parcel.payment === "collect" ? ", to collect on delivery" : ""}.</p>
+          {payments.length > 0 && (
+            <ul className="list small">
+              {payments.map((p) => (
+                <li key={p.id} style={{ padding: "8px 0", display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  <span>{methodLabel(p.method)}{p.reference ? ` · ${p.reference}` : ""}<br /><span className="muted">{when(p.receivedAt)}</span></span>
+                  <b>{formatMoney(p.cents, p.currency)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pay.status !== "paid" && (
+            <details>
+              <summary style={{ cursor: "pointer", fontWeight: 600 }}>Record a payment</summary>
+              <div style={{ marginTop: 12 }}>
+                <PaymentForm parcelId={parcel.id} balance={(pay.balanceCents / 100).toFixed(2)} currency={parcel.fee.currency} />
+              </div>
+            </details>
+          )}
+        </section>
+
+        <section className="card no-print">
+          <h2>Messages</h2>
+          {messages.length === 0 ? (
+            <p className="muted small">No messages yet.</p>
+          ) : (
+            <ul className="list small">
+              {messages.map((m) => (
+                <li key={m.id} style={{ padding: "8px 0" }}>
+                  <span className="muted">To {formatPhone(m.to)} · {when(m.createdAt)} · </span>
+                  <span className={`pill ${m.status === "sent" ? "ok" : m.status === "failed" ? "expired" : "expiring"}`}>
+                    {m.status === "sent" && m.provider === "test" ? "Test only" : m.status}
+                  </span>
+                  <br />
+                  {m.body}
+                </li>
+              ))}
+            </ul>
+          )}
+          {messages.some((m) => m.provider === "test") && (
+            <p className="muted small">SMS and WhatsApp aren't connected yet, so these messages show what would be sent. Use the WhatsApp button above to send the PIN yourself for now.</p>
+          )}
+        </section>
 
         <section className="card no-print">
           <h2>Details</h2>

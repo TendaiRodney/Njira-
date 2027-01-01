@@ -74,3 +74,24 @@ test("trips load parcels, move them along together, and delivery needs its own s
   assert.equal((await store.recordDelivery("c9", a.id, pod)).ok, false);
   assert.equal((await store.getParcel("c9", a.id))?.status, "delivered");
 });
+
+test("parcel events queue messages, and payments attach only to the carrier's own parcels", async () => {
+  const base = {
+    carrierId: "c7",
+    sender: { name: "Rudo", phone: "+27821234567" },
+    recipient: { name: "Sipho", phone: "+263771234567", city: "Harare", address: "" },
+    description: "Box", pieces: 1, weightKg: null,
+    declaredValue: { cents: 100, currency: "USD" as const }, fee: { cents: 100, currency: "USD" as const },
+    payment: "paid" as const, deliveryPin: "1111",
+  };
+  const p = await store.createParcel(base, () => "NJ-MSGMSG");
+  assert.equal((await store.listMessages("c7")).length, 2);
+  await store.updateParcelStatus("c7", p.id, "at_border");
+  const msgs = await store.listMessages("c7");
+  assert.equal(msgs.length, 3);
+  assert.equal(msgs[0].kind, "parcel_progress");
+  await store.markMessage(msgs[0].id, { ok: true, provider: "test" });
+  assert.equal((await store.listMessages("c7"))[0].status, "sent");
+  assert.ok(await store.addPayment({ carrierId: "c7", parcelId: p.id, cents: 100, currency: "USD", method: "cash", reference: "", settlesFee: false }));
+  assert.equal(await store.addPayment({ carrierId: "other", parcelId: p.id, cents: 100, currency: "USD", method: "cash", reference: "", settlesFee: false }), null);
+});

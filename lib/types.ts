@@ -124,3 +124,66 @@ export function laneLabel(id: string): string {
 export function statusLabel(s: ParcelStatus): string {
   return PARCEL_STATUSES.find((x) => x.id === s)?.label ?? s;
 }
+
+// ---- messages to senders and recipients ---------------------------------
+export type MessageKind = "parcel_received_recipient" | "parcel_received_sender" | "parcel_progress" | "parcel_delivered_sender";
+export type OutboundMessage = {
+  id: string;
+  carrierId: string;
+  parcelId: string;
+  to: string; // E.164
+  kind: MessageKind;
+  body: string;
+  status: "queued" | "sent" | "failed";
+  provider: string | null; // which sender delivered it, e.g. "test"
+  error: string | null;
+  createdAt: string;
+  sentAt: string | null;
+};
+
+// ---- border queue reports ------------------------------------------------
+export const BORDER_POSTS = [{ id: "beitbridge", label: "Beitbridge" }] as const;
+export type BorderPostId = (typeof BORDER_POSTS)[number]["id"];
+export const DIRECTIONS = [
+  { id: "northbound", label: "Into Zimbabwe (SA → ZW)" },
+  { id: "southbound", label: "Into South Africa (ZW → SA)" },
+] as const;
+export type Direction = (typeof DIRECTIONS)[number]["id"];
+
+export type BorderReport = {
+  id: string;
+  reporterId: string;
+  post: BorderPostId;
+  direction: Direction;
+  waitHours: number; // how long the reporter expects (or took) to get through
+  queueKm: number | null;
+  note: string;
+  createdAt: string;
+};
+
+// ---- payments ------------------------------------------------------------
+export const PAYMENT_METHODS = [
+  { id: "cash", label: "Cash" },
+  { id: "ecocash", label: "EcoCash" },
+  { id: "innbucks", label: "InnBucks" },
+  { id: "bank", label: "Bank transfer" },
+  { id: "mukuru", label: "Mukuru / remittance" },
+  { id: "other", label: "Other" },
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]["id"];
+
+export type Payment = {
+  id: string;
+  carrierId: string;
+  parcelId: string;
+  cents: number;
+  currency: import("./money.ts").Currency;
+  method: PaymentMethod;
+  reference: string;
+  settlesFee: boolean; // true when this payment clears the fee, e.g. paid in another currency
+  receivedAt: string;
+};
+
+export function methodLabel(m: string): string {
+  return PAYMENT_METHODS.find((x) => x.id === m)?.label ?? m;
+}

@@ -1,8 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { dispatchOutbox } from "@/lib/messaging.ts";
+import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/types.ts";
 import { requireCarrier } from "@/lib/session.ts";
-import { createParcel } from "@/lib/store.ts";
+import { addPayment, createParcel } from "@/lib/store.ts";
 import { newTrackingCode } from "@/lib/codes.ts";
 import { newDeliveryPin } from "@/lib/pin.ts";
 import { normalizePhone } from "@/lib/phone.ts";
@@ -59,5 +62,11 @@ export async function createParcelAction(_prev: ParcelFormState, form: FormData)
     },
     newTrackingCode,
   );
+  if (payment === "paid") {
+    const m = text(form, "paidMethod");
+    const method: PaymentMethod = PAYMENT_METHODS.some((x) => x.id === m) ? (m as PaymentMethod) : "cash";
+    await addPayment({ carrierId: user.id, parcelId: parcel.id, cents: feeCents, currency: feeCurrency, method, reference: text(form, "paidReference"), settlesFee: true });
+  }
+  after(dispatchOutbox);
   redirect(`/parcels/${parcel.id}?new=1`);
 }

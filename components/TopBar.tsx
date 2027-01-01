@@ -10,6 +10,8 @@ export function TopBar({ signedIn = true }: { signedIn?: boolean }) {
           <Link href="/dashboard">Parcels</Link>
           <Link href="/trips">Trips</Link>
           <Link href="/scan">Scan</Link>
+          <Link href="/border">Border</Link>
+          <Link href="/payments">Money</Link>
           <Link href="/profile">Profile</Link>
           <form action={signOut}>
             <button className="linkbtn" type="submit">Sign out</button>

@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { dispatchOutbox } from "@/lib/messaging.ts";
 import { requireCarrier } from "@/lib/session.ts";
 import { assignToTrip, createTrip, getTrip, removeFromTrip, setTripStatus } from "@/lib/store.ts";
 import { LANES, TRIP_STATUSES, type LaneId, type TripStatus } from "@/lib/types.ts";
@@ -29,6 +31,7 @@ export async function loadParcelsAction(tripId: string, form: FormData) {
   const { user } = await requireCarrier();
   const ids = form.getAll("parcel").map(String);
   await assignToTrip(user.id, tripId, ids);
+  after(dispatchOutbox);
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -43,5 +46,6 @@ export async function setTripStatusAction(tripId: string, status: TripStatus) {
   if (!TRIP_STATUSES.some((s) => s.id === status)) return;
   if (!(await getTrip(user.id, tripId))) return;
   await setTripStatus(user.id, tripId, status);
+  after(dispatchOutbox);
   revalidatePath(`/trips/${tripId}`);
 }

@@ -1,8 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { dispatchOutbox } from "@/lib/messaging.ts";
 import { requireCarrier } from "@/lib/session.ts";
-import { getParcel, recordDelivery } from "@/lib/store.ts";
+import { addPayment, getParcel, recordDelivery } from "@/lib/store.ts";
 import { pinMatches } from "@/lib/pin.ts";
 import { savePhoto } from "@/lib/uploads.ts";
 
@@ -47,5 +49,9 @@ export async function deliverAction(parcelId: string, _prev: DeliveryState, form
     cashCollected,
   });
   if (!result.ok) return { error: result.reason };
+  if (cashCollected) {
+    await addPayment({ carrierId: user.id, parcelId: parcel.id, cents: parcel.fee.cents, currency: parcel.fee.currency, method: "cash", reference: "Collected on delivery", settlesFee: true });
+  }
+  after(dispatchOutbox);
   redirect(`/parcels/${parcel.id}?delivered=1`);
 }

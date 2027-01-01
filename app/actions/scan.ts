@@ -1,6 +1,8 @@
 "use server";
 
+import { after } from "next/server";
 import { requireCarrier } from "@/lib/session.ts";
+import { dispatchOutbox } from "@/lib/messaging.ts";
 import { assignToTrip, getParcelByTrackingCode, getTrip, updateParcelStatus } from "@/lib/store.ts";
 import { isTrackingCode, normalizeTrackingCode } from "@/lib/codes.ts";
 import { isScanStatus } from "@/lib/status.ts";
@@ -22,6 +24,7 @@ function codeFrom(raw: string): string {
 export async function scanAction(_prev: ScanResult | null, form: FormData): Promise<ScanResult> {
   const { user } = await requireCarrier();
   const at = Date.now();
+  after(dispatchOutbox);
   const status = String(form.get("status") ?? "");
   const tripId = String(form.get("tripId") ?? "");
   const code = codeFrom(String(form.get("code") ?? ""));

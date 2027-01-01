@@ -4,7 +4,10 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { CarrierProfile, OtpRequest, Parcel, ParcelStatus, ProofOfDelivery, Trip, TripStatus, User } from "./types.ts";
+import type {
+  BorderReport, CarrierProfile, OtpRequest, OutboundMessage, Parcel, ParcelStatus, Payment, ProofOfDelivery, Trip, TripStatus, User,
+} from "./types.ts";
+import { messagesFor } from "./templates.ts";
 import { checkMove, rank, TRIP_TO_PARCEL, type MoveCheck } from "./status.ts";
 
 type Db = {
@@ -13,9 +16,12 @@ type Db = {
   carriers: CarrierProfile[];
   parcels: Parcel[];
   trips: Trip[];
+  messages: OutboundMessage[];
+  borderReports: BorderReport[];
+  payments: Payment[];
 };
 
-const EMPTY: Db = { users: [], otps: [], carriers: [], parcels: [], trips: [] };
+const EMPTY: Db = { users: [], otps: [], carriers: [], parcels: [], trips: [], messages: [], borderReports: [], payments: [] };
 
 function dataFile(): string {
   return process.env.NJIRA_DATA_FILE ?? path.join(/* turbopackIgnore: true */ process.cwd(), "data", "db.json");
@@ -155,13 +161,28 @@ export function createParcel(
       createdAt: now,
     };
     db.parcels.push(parcel);
+    enqueue(db, parcel, "received");
     return parcel;
   });
 }
 
-function move(p: Parcel, to: ParcelStatus, note?: string) {
+// Queues the WhatsApp/SMS messages for a parcel event in the same write as the event,
+// so a message is never lost or sent for a change that didn't happen.
+function enqueue(db: Db, p: Parcel, event: ParcelStatus) {
+  const carrier = db.carriers.find((c) => c.userId === p.carrierId);
+  const base = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+  for (const d of messagesFor(event, p, carrier?.businessName ?? "your carrier", base)) {
+    db.messages.push({
+      id: randomUUID(), carrierId: p.carrierId, parcelId: p.id, to: d.to, kind: d.kind, body: d.body,
+      status: "queued", provider: null, error: null, createdAt: new Date().toISOString(), sentAt: null,
+    });
+  }
+}
+
+function move(db: Db, p: Parcel, to: ParcelStatus, note?: string) {
   p.status = to;
   p.events.push({ status: to, at: new Date().toISOString(), ...(note ? { note } : {}) });
+  enqueue(db, p, to);
 }
 
 export function updateParcelStatus(carrierId: string, parcelId: string, to: ParcelStatus, note?: string): Promise<MoveCheck> {
@@ -169,7 +190,7 @@ export function updateParcelStatus(carrierId: string, parcelId: string, to: Parc
     const p = db.parcels.find((x) => x.id === parcelId && x.carrierId === carrierId);
     if (!p) return { ok: false, reason: "Parcel not found." } as MoveCheck;
     const check = checkMove(p.status, to);
-    if (check.ok) move(p, to, note);
+    if (check.ok) move(db, p, to, note);
     return check;
   });
 }
@@ -180,7 +201,7 @@ export function recordDelivery(carrierId: string, parcelId: string, pod: ProofOf
     if (!p) return { ok: false, reason: "Parcel not found." } as MoveCheck;
     if (p.status === "delivered") return { ok: false, reason: "This parcel has already been delivered." } as MoveCheck;
     p.pod = pod;
-    move(p, "delivered", `Received by ${pod.receivedBy}`);
+    move(db, p, "delivered", `Received by ${pod.receivedBy}`);
     return { ok: true } as MoveCheck;
   });
 }
@@ -233,7 +254,7 @@ export function assignToTrip(carrierId: string, tripId: string, parcelIds: strin
     for (const p of db.parcels) {
       if (p.carrierId !== carrierId || !parcelIds.includes(p.id) || p.tripId !== null || p.status !== "received") continue;
       p.tripId = tripId;
-      move(p, "loaded", `Loaded on ${trip.reference}`);
+      move(db, p, "loaded", `Loaded on ${trip.reference}`);
       n++;
     }
     return n;
@@ -263,9 +284,72 @@ export function setTripStatus(carrierId: string, tripId: string, status: TripSta
     let n = 0;
     for (const p of db.parcels) {
       if (p.tripId !== tripId || p.status === "delivered" || rank(p.status) >= rank(target)) continue;
-      move(p, target);
+      move(db, p, target);
       n++;
     }
     return n;
   });
+}
+
+// ---- outbound messages ---------------------------------------------------
+export function listMessages(carrierId: string, limit = 100) {
+  return read((db) => db.messages.filter((m) => m.carrierId === carrierId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit));
+}
+
+export function takeQueuedMessages(limit = 50) {
+  return read((db) => db.messages.filter((m) => m.status === "queued").slice(0, limit));
+}
+
+export function markMessage(id: string, result: { ok: true; provider: string } | { ok: false; provider: string; error: string }) {
+  return mutate((db) => {
+    const m = db.messages.find((x) => x.id === id);
+    if (!m) return;
+    m.provider = result.provider;
+    if (result.ok) {
+      m.status = "sent";
+      m.sentAt = new Date().toISOString();
+      m.error = null;
+    } else {
+      m.status = "failed";
+      m.error = result.error;
+    }
+  });
+}
+
+// ---- border reports (shared by all carriers) -----------------------------
+export function addBorderReport(input: Omit<BorderReport, "id" | "createdAt">) {
+  return mutate((db) => {
+    const r: BorderReport = { ...input, id: randomUUID(), createdAt: new Date().toISOString() };
+    db.borderReports.push(r);
+    // Keep a week of reports.
+    const cutoff = Date.now() - 7 * 24 * 3600_000;
+    db.borderReports = db.borderReports.filter((x) => new Date(x.createdAt).getTime() >= cutoff);
+    return r;
+  });
+}
+
+export function listBorderReports(post: string, sinceMs = 24 * 3600_000) {
+  return read((db) =>
+    db.borderReports
+      .filter((r) => r.post === post && Date.now() - new Date(r.createdAt).getTime() <= sinceMs)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  );
+}
+
+// ---- payments ------------------------------------------------------------
+export function addPayment(input: Omit<Payment, "id" | "receivedAt">): Promise<Payment | null> {
+  return mutate((db) => {
+    if (!db.parcels.some((p) => p.id === input.parcelId && p.carrierId === input.carrierId)) return null;
+    const pay: Payment = { ...input, id: randomUUID(), receivedAt: new Date().toISOString() };
+    db.payments.push(pay);
+    return pay;
+  });
+}
+
+export function listPayments(carrierId: string, parcelId?: string) {
+  return read((db) =>
+    db.payments
+      .filter((p) => p.carrierId === carrierId && (!parcelId || p.parcelId === parcelId))
+      .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)),
+  );
 }

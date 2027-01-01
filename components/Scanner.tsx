@@ -14,6 +14,23 @@ declare global {
 }
 
 type TripOption = { id: string; reference: string };
+type Queued = { code: string; status: string; tripId: string; at: number };
+
+const QUEUE_KEY = "njira-scan-queue";
+function readQueue(): Queued[] {
+  try {
+    return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function writeQueue(q: Queued[]) {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+  } catch {
+    /* storage full or blocked: scans stay in memory for this visit */
+  }
+}
 
 export function Scanner({ trips, initialTrip, initialStatus }: { trips: TripOption[]; initialTrip?: string; initialStatus?: string }) {
   const [result, action, pending] = useActionState<ScanResult | null, FormData>(scanAction, null);
@@ -24,6 +41,58 @@ export function Scanner({ trips, initialTrip, initialStatus }: { trips: TripOpti
   const codeRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastRef = useRef<{ value: string; at: number }>({ value: "", at: 0 });
+  const [queued, setQueued] = useState(0);
+  const flushing = useRef(false);
+
+  // Send scans saved while offline, oldest first, once the phone is back online.
+  async function flush() {
+    if (flushing.current || !navigator.onLine) return;
+    flushing.current = true;
+    try {
+      let q = readQueue();
+      while (q.length) {
+        const item = q[0];
+        const fd = new FormData();
+        fd.set("code", item.code);
+        fd.set("status", item.status);
+        fd.set("tripId", item.tripId);
+        let r: ScanResult;
+        try {
+          r = await scanAction(null, fd);
+        } catch {
+          break; // still no connection; try again later
+        }
+        setHistory((h) => [{ ...r, message: `Sent from offline: ${r.message}` }, ...h].slice(0, 30));
+        q = q.slice(1);
+        writeQueue(q);
+        setQueued(q.length);
+      }
+    } finally {
+      flushing.current = false;
+    }
+  }
+
+  useEffect(() => {
+    setQueued(readQueue().length);
+    flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (navigator.onLine) return; // normal path: the form action sends it
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const code = String(fd.get("code") ?? "").trim();
+    if (!code) return;
+    const q = [...readQueue(), { code, status: String(fd.get("status") ?? ""), tripId: String(fd.get("tripId") ?? ""), at: Date.now() }];
+    writeQueue(q);
+    setQueued(q.length);
+    setHistory((h) => [{ ok: true, message: `${code} saved on this phone. It will be sent when you are back online.`, at: Date.now() }, ...h].slice(0, 30));
+    navigator.vibrate?.(80);
+    if (codeRef.current) codeRef.current.value = "";
+  }
 
   // Keep a running list of scans so the loader can see what went through.
   useEffect(() => {
@@ -79,7 +148,12 @@ export function Scanner({ trips, initialTrip, initialStatus }: { trips: TripOpti
 
   return (
     <div className="card">
-      <form ref={formRef} action={action}>
+      {queued > 0 && (
+        <p className="notice small">
+          {queued} scan{queued === 1 ? "" : "s"} waiting to send. They go automatically when the phone is back online.
+        </p>
+      )}
+      <form ref={formRef} action={action} onSubmit={onSubmit}>
         <div className="grid2">
           <label>
             I am scanning parcels that are

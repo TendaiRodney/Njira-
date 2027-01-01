@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCarrier } from "@/lib/session.ts";
-import { listParcels } from "@/lib/store.ts";
+import { listParcels, listPayments } from "@/lib/store.ts";
+import { paymentStatus } from "@/lib/payments.ts";
 import { complianceSummary } from "@/lib/compliance.ts";
 import { formatMoney, type Currency } from "@/lib/money.ts";
 import { statusLabel } from "@/lib/types.ts";
@@ -16,7 +17,9 @@ export default async function Dashboard() {
   const { problems } = complianceSummary(carrier);
 
   const open = parcels.filter((p) => p.status !== "delivered");
-  const toCollect = parcels.filter((p) => p.payment === "collect" && p.status !== "delivered");
+  const payments = await listPayments(user.id);
+  const payState = new Map(parcels.map((p) => [p.id, paymentStatus(p, payments)]));
+  const toCollect = parcels.filter((p) => payState.get(p.id)!.status !== "paid");
   const feesByCurrency = new Map<Currency, number>();
   for (const p of parcels) feesByCurrency.set(p.fee.currency, (feesByCurrency.get(p.fee.currency) ?? 0) + p.fee.cents);
 
@@ -29,12 +32,15 @@ export default async function Dashboard() {
             <span className="eyebrow">{carrier.businessName}</span>
             <h1>Parcels</h1>
           </div>
-          <Link className="btn" href="/parcels/new">+ New parcel</Link>
+          <div className="row">
+            <Link className="btn secondary" href="/messages">Messages</Link>
+            <Link className="btn" href="/parcels/new">+ New parcel</Link>
+          </div>
         </div>
 
         <div className="stats">
           <div className="stat"><span className="muted small">Not yet delivered</span><b>{open.length}</b></div>
-          <div className="stat"><span className="muted small">Cash to collect</span><b>{toCollect.length}</b></div>
+          <div className="stat"><span className="muted small">Not yet paid</span><b>{toCollect.length}</b></div>
           <div className="stat">
             <span className="muted small">Fees booked</span>
             <b style={{ fontSize: "1.2rem" }}>
@@ -79,7 +85,7 @@ export default async function Dashboard() {
                       <span className="pill status">{statusLabel(p.status)}</span>
                       <br />
                       <span className="small muted">
-                        {formatMoney(p.fee.cents, p.fee.currency)} {p.payment === "collect" ? "to collect" : "paid"}
+                        {formatMoney(p.fee.cents, p.fee.currency)} {payState.get(p.id)!.status === "paid" ? "paid" : "unpaid"}
                       </span>
                     </span>
                   </Link>

@@ -27,6 +27,21 @@ Johannesburg ⇄ Zimbabwe run. First slice of the MVP described in the
   for collect-on-delivery parcels. Photos are shrunk on the phone before upload and only the
   signed-in carrier can view them.
 
+- **Messages to senders and recipients**: every parcel event (taken in, loaded, at the
+  border, cleared, out for delivery, delivered) queues a short WhatsApp/SMS text in an outbox,
+  written in the same save as the event. `lib/messaging.ts` sends the outbox through a
+  `MessageSender`; today only a test sender exists, which logs messages and shows them on
+  the Messages page. Add a provider there and set `MESSAGE_PROVIDER`.
+- **Beitbridge queue**: drivers report their expected wait and queue length each way. The
+  Border page shows the median of the last six hours and warns at month-end.
+- **Money**: record payments by cash, EcoCash, InnBucks, bank or remittance, in any currency.
+  Parcels show paid, part paid or not paid; intake "paid now" and cash collected at delivery
+  are recorded automatically. The Money page totals today and the last 7 days by method
+  and lists what is still owed.
+- **Offline**: installable, with a service worker that keeps recently opened pages and the
+  app files on the phone. The Scan page saves scans made without signal and sends them in
+  order when the phone reconnects.
+
 ## Run it
 
 ```bash
