@@ -1,7 +1,7 @@
 # Njira
 
 Parcel intake, labels and tracking for cross-border carriers (omalayitsha) on the
-Johannesburg ⇄ Zimbabwe run. First slice of the MVP described in the
+Johannesburg ⇄ Zimbabwe run. The MVP described in the
 [concept page](https://claude.ai/artifact/L81VMTsyfSqrNsbdHLNoGj).
 
 ## What works today
@@ -51,6 +51,7 @@ cp .env.example .env.local   # edit SESSION_SECRET
 npm run dev                  # http://localhost:3000
 npm test                     # unit tests (Node's built-in runner)
 npm run typecheck
+TEST_PG_ADMIN_URL=postgres://postgres@localhost:5432/postgres npm run test:pg   # same tests on Postgres
 ```
 
 Requires Node 22.18 or newer.
@@ -58,12 +59,16 @@ Requires Node 22.18 or newer.
 ## How it's built
 
 - Next.js 16 (App Router, server actions), TypeScript, plain CSS. Installable as a web app.
-- **Mock backend**: `lib/store.ts` keeps everything in `data/db.json`. Every function is
-  async, so it can be replaced with a Supabase version without changing pages.
-  `supabase/schema.sql` is the target schema with row-level security.
+- **Storage**: `lib/store.ts` picks a backend. With `DATABASE_URL` set it uses Postgres
+  (Supabase) through `lib/store-pg.ts`; without it, `lib/store-json.ts` keeps everything in
+  `data/db.json` for local work. The schema is in `supabase/migrations/` and is applied by
+  `npm run db:migrate`. Row-level security is on with no policies, so Supabase's public
+  Data API sees nothing; only the server reaches the data.
+- **Photos**: with `SUPABASE_URL` and `SUPABASE_SECRET_KEY` set, proof-of-delivery photos go
+  to a private Supabase Storage bucket; otherwise to `data/uploads`.
 - Sessions are an HMAC-signed, http-only cookie (`lib/token.ts`, `lib/session.ts`).
 
 ## Next
 
-1. Deploy, with Supabase replacing the JSON store.
+1. Go online: [docs/DEPLOY.md](docs/DEPLOY.md) (Supabase + Render, about US$7 a month to start).
 2. Follow [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md) to switch on WhatsApp.

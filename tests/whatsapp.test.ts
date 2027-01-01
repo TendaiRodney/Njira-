@@ -1,15 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { authCodePayload, parseReceipts, postMessage, templatePayload, verifySignature } from "../lib/whatsapp.ts";
 import { WHATSAPP_TEMPLATES, messagesFor } from "../lib/templates.ts";
 import type { Parcel } from "../lib/types.ts";
 
-process.env.NJIRA_DATA_FILE = path.join(mkdtempSync(path.join(tmpdir(), "njira-wa-")), "db.json");
-const store = await import("../lib/store.ts");
+import { newCarrier, store } from "./helpers.ts";
 
 const cfg = { token: "T", phoneNumberId: "123", apiVersion: "v26.0", language: "en", apiBase: "https://graph.facebook.com" };
 
@@ -97,20 +93,21 @@ test("sending reports success, permanent errors and retryable errors", async () 
 });
 
 test("delivery receipts only move a message forward, and retryable failures stay queued", async () => {
+  const cw = await newCarrier();
   const base = {
-    carrierId: "cw", sender: { name: "S", phone: "+27821234567" }, recipient: { name: "R", phone: "+263771234567", city: "Harare", address: "" },
+    carrierId: cw, sender: { name: "S", phone: "+27821234567" }, recipient: { name: "R", phone: "+263771234567", city: "Harare", address: "" },
     description: "Box", pieces: 1, weightKg: null, declaredValue: { cents: 1, currency: "USD" as const }, fee: { cents: 1, currency: "USD" as const },
     payment: "paid" as const, deliveryPin: "",
   };
   await store.createParcel(base, () => "NJ-WAWAWA");
-  const [m] = await store.listMessages("cw");
+  const [m] = await store.listMessages(cw);
   await store.markMessage(m.id, { ok: false, provider: "whatsapp", error: "timeout", retry: true });
-  assert.equal((await store.listMessages("cw"))[0].status, "queued");
+  assert.equal((await store.listMessages(cw))[0].status, "queued");
   await store.markMessage(m.id, { ok: true, provider: "whatsapp", providerMessageId: "wamid.Z" });
   await store.applyDeliveryReceipt("wamid.Z", "read");
   await store.applyDeliveryReceipt("wamid.Z", "delivered"); // late, out of order
-  assert.equal((await store.listMessages("cw"))[0].status, "read");
+  assert.equal((await store.listMessages(cw))[0].status, "read");
   await store.applyDeliveryReceipt("wamid.Z", "failed", "x");
-  assert.equal((await store.listMessages("cw"))[0].status, "read");
+  assert.equal((await store.listMessages(cw))[0].status, "read");
   assert.equal(await store.applyDeliveryReceipt("wamid.unknown", "read"), false);
 });

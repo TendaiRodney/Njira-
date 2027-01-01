@@ -1,0 +1,39 @@
+# Render Blueprint for Njira. In Render: New → Blueprint → pick this repo.
+# Choose the smallest paid instance (about US$7/month) when asked; the free one sleeps
+# after 15 minutes and Render says not to use it for production.
+services:
+  - type: web
+    name: njira
+    runtime: node
+    region: frankfurt   # closest Render region to Southern Africa; matches Supabase Frankfurt
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL          # Supabase → Connect → Session pooler connection string
+        sync: false
+      - key: SUPABASE_URL          # Supabase → Project Settings → API → Project URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY   # Supabase → Project Settings → API keys → secret key
+        sync: false
+      - key: NEXT_PUBLIC_BASE_URL  # the app's address, e.g. https://njira.onrender.com
+        sync: false
+      - key: MESSAGE_PROVIDER
+        value: test                # change to whatsapp once the Meta setup is done
+      - key: OTP_DEV_MODE
+        value: "true"              # shows sign-in codes on screen until WhatsApp is on; set to false after
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_WABA_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
