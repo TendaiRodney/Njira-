@@ -30,8 +30,9 @@ Johannesburg ⇄ Zimbabwe run. First slice of the MVP described in the
 - **Messages to senders and recipients**: every parcel event (taken in, loaded, at the
   border, cleared, out for delivery, delivered) queues a short WhatsApp/SMS text in an outbox,
   written in the same save as the event. `lib/messaging.ts` sends the outbox through a
-  `MessageSender`; today only a test sender exists, which logs messages and shows them on
-  the Messages page. Add a provider there and set `MESSAGE_PROVIDER`.
+  `MessageSender`: the test sender (default) only shows them on the Messages page, and the
+  WhatsApp sender sends approved templates through Meta's Cloud API, with delivery receipts
+  and sign-in codes over WhatsApp. Setup: [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md).
 - **Beitbridge queue**: drivers report their expected wait and queue length each way. The
   Border page shows the median of the last six hours and warns at month-end.
 - **Money**: record payments by cash, EcoCash, InnBucks, bank or remittance, in any currency.
@@ -64,5 +65,5 @@ Requires Node 22.18 or newer.
 
 ## Next
 
-1. Connect a WhatsApp/SMS provider (e.g. Africa's Talking, Twilio, WhatsApp Cloud API), and send sign-in codes by SMS.
-2. Move to Supabase and deploy.
+1. Deploy, with Supabase replacing the JSON store.
+2. Follow [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md) to switch on WhatsApp.

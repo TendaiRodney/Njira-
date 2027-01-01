@@ -37,11 +37,11 @@ export function LoginForm() {
       <input type="hidden" name="intent" value="verify" />
       <input type="hidden" name="phone" value={state.phone} />
       <p>
-        Enter the code sent to <b className="mono">{state.phone}</b>.
+        Enter the code we sent to <b className="mono">{state.phone}</b> on WhatsApp.
       </p>
       {state.devCode && (
         <p className="notice small">
-          Test mode: SMS sending is not set up yet, so your code is <b className="mono">{state.devCode}</b>.
+          Test mode: WhatsApp sending is not switched on, so your code is <b className="mono">{state.devCode}</b>.
         </p>
       )}
       {state.error && <p className="alert" role="alert">{state.error}</p>}
