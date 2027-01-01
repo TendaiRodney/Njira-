@@ -64,6 +64,5 @@ Requires Node 22.18 or newer.
 
 ## Next
 
-1. WhatsApp/SMS updates to recipients (needs a provider, e.g. Africa's Talking or Twilio).
-2. Beitbridge queue reports from drivers, payment logging.
-3. Move to Supabase and deploy.
+1. Connect a WhatsApp/SMS provider (e.g. Africa's Talking, Twilio, WhatsApp Cloud API), and send sign-in codes by SMS.
+2. Move to Supabase and deploy.
