@@ -70,5 +70,5 @@ Requires Node 22.18 or newer.
 
 ## Next
 
-1. Go online: [docs/DEPLOY.md](docs/DEPLOY.md) (Supabase + Render, about US$7 a month to start).
+1. Go online: [docs/DEPLOY.md](docs/DEPLOY.md) (Supabase + Render, free for the test phase).
 2. Follow [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md) to switch on WhatsApp.

@@ -1,14 +1,17 @@
 # Render Blueprint for Njira. In Render: New → Blueprint → pick this repo.
-# Choose the smallest paid instance (about US$7/month) when asked; the free one sleeps
-# after 15 minutes and Render says not to use it for production.
+# Starts on the Free instance for the test phase (US$0). It sleeps after 15 minutes
+# without visits and takes about a minute to wake. To upgrade, change `plan: free` to
+# `plan: starter` (about US$7/month, always on) — or pick Starter in the dashboard.
 services:
   - type: web
     name: njira
     runtime: node
+    plan: free
     region: frankfurt   # closest Render region to Southern Africa; matches Supabase Frankfurt
     buildCommand: npm ci && npm run build
-    preDeployCommand: npm run db:migrate
-    startCommand: npm start
+    # Migrations run at start: Render's pre-deploy command isn't available on Free.
+    # They are safe to repeat (each file is applied once, under a lock).
+    startCommand: npm run db:migrate && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION

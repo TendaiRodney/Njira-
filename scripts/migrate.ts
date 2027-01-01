@@ -12,6 +12,8 @@ const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
 const dir = path.join(import.meta.dirname, "..", "supabase", "migrations");
 
 try {
+  // Runs at every start, so two instances starting together must not both migrate.
+  await sql`select pg_advisory_lock(727274)`;
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
   await sql`alter table schema_migrations enable row level security`;
   const done = new Set((await sql<{ name: string }[]>`select name from schema_migrations`).map((r) => r.name));
@@ -26,5 +28,6 @@ try {
   }
   console.log("database is up to date");
 } finally {
+  await sql`select pg_advisory_unlock(727274)`.catch(() => {});
   await sql.end();
 }

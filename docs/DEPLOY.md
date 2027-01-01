@@ -1,43 +1,54 @@
 # Putting Njira online
 
 This guide takes Njira from "works on a laptop" to a real web address that carriers can
-open on their phones. Nothing here costs money until step 3, and the app keeps working
-without WhatsApp: sign-in codes show on screen until WhatsApp is switched on.
+open on their phones, **for free** during the test phase. The app keeps working without
+WhatsApp: sign-in codes show on screen until WhatsApp is switched on.
 
-## What we recommend, and what it costs
+## What it costs
 
-| Piece | Service | Plan | Cost |
+| Piece | Service | Test phase (now) | When customers rely on it |
 |---|---|---|---|
-| Database + photo storage | Supabase, Frankfurt region | Free | US$0 |
-| The app itself | Render, Frankfurt region | Hobby workspace + smallest paid web service (512 MB) | about US$7/month |
-| Code | GitHub | Free (you already have it) | US$0 |
-| WhatsApp messages | Meta | Pay per message | see [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) |
+| The app itself | Render, Frankfurt | **Free** web service, US$0 | Starter, about US$7/month |
+| Database + photo storage | Supabase, Frankfurt | **Free** plan, US$0 | Pro, from US$25/month |
+| Code | GitHub | Free (you already have it) | Free |
+| WhatsApp messages | Meta | pay per message, see [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) | same |
 
-**Pilot total: about US$7 a month**, plus WhatsApp messages.
+**Test phase: US$0 a month.** Later: about US$7 (app always on), then about US$32 (with
+Supabase backups).
 
-When real customers depend on it, move Supabase to **Pro (from US$25/month)**. That adds
-daily backups kept for 7 days and stops the project pausing. **Total then: about US$32 a month.**
+### What "free" means in practice
 
-Why these choices:
+- **The app falls asleep.** Render's free service sleeps after 15 minutes with no visits.
+  The next person to open it waits **about a minute** on a loading page, then it's quick
+  again. Fine for testing with a few carriers; annoying at a busy loading point. This is the
+  main reason to move to the US$7 plan.
+- **Render says free services are not for production.** It may restart them at any time and
+  can suspend one that makes unusually heavy traffic. There's one instance only, no shell.
+- **750 free hours a month** per Render account: enough for this one app running all month.
+  Don't add a second free service or it can run out and be suspended until the 1st.
+- **Supabase Free pauses after a week with nobody using it** and keeps no backups. Daily use
+  keeps it awake. If it pauses, press **Restore** in Supabase. Move to Pro before you hold
+  records customers depend on.
+- Nothing is lost when the app sleeps or restarts: data and photos live in Supabase, not on
+  Render.
+- Neither service has an African region. Frankfurt is the closest both offer, so the app and
+  database sit together.
 
-- **Supabase Free pauses a project after a week with no activity** and has no backups. That is
-  fine for testing and a small pilot where carriers use it daily, but not once you hold real
-  customers' parcel records. Upgrade before the pilot grows.
-- **Neither Supabase nor Render has an African region.** Frankfurt is the closest region both
-  offer, so the app and its database sit in the same data centre area and pages stay quick.
-- **Render's free web service is not suitable**: it sleeps after 15 minutes, takes about a
-  minute to wake, and Render says not to use it for production.
-- **Vercel is the main alternative** (about US$20/month on Pro). Its free Hobby plan is for
-  "personal or non-commercial use" only, so Njira can't use it. Vercel Pro also offers a Cape
-  Town region, which would make pages a bit faster in Southern Africa; worth revisiting later.
+### Bank card
 
-Prices were checked in January 2027 and can change.
+Render's docs don't say whether the free plan needs a card, but people reported in late 2026
+that Render asks for one (with a US$1 check that is refunded) before the first free
+deploy. You may need a card even though you won't be charged. Supabase Free doesn't ask for one.
+
+Vercel's free Hobby plan is for "personal or non-commercial use" only, so Njira can't use it.
+
+Prices and limits were checked in January 2027 and can change.
 
 ## Accounts you need to create
 
 1. **Supabase**: https://supabase.com, sign up with your GitHub account. Free.
-2. **Render**: https://render.com, sign up with your GitHub account. You will need a bank card
-   for the US$7 web service.
+2. **Render**: https://render.com, sign up with your GitHub account. Free, but it may ask
+   for a card (see above).
 3. **Meta (for WhatsApp)**: already covered in [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md). Not
    needed to go online; the app runs without it.
 
@@ -69,30 +80,35 @@ The database password, `DATABASE_URL` and the secret key give full access to all
 **Don't paste them into chat, email or WhatsApp.** They go straight into Render's
 environment settings in the next step, and nowhere else.
 
-### 3. Create the app on Render (about US$7/month)
+### 3. Create the app on Render (free)
 
 1. In Render, click **New → Blueprint** and connect the `TendaiRodney/Njira-` repository.
    Render reads `render.yaml` from the repo and sets almost everything up.
-2. When it asks for an instance type, pick **Starter** (the smallest paid one, about US$7).
+2. The blueprint already picks the **Free** instance. Leave it.
 3. It will ask for the values marked "sync: false". Fill in:
    - `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` from step 1.
    - `NEXT_PUBLIC_BASE_URL`: leave a placeholder for now, e.g. `https://njira.onrender.com`.
    - The `WHATSAPP_...` values: leave empty for now.
 4. Click **Apply**. Render builds the app, creates the database tables
-   (`npm run db:migrate`), and starts it. The first build takes a few minutes.
+   (`npm run db:migrate`, run each time the app starts), and starts it. The first build takes a few minutes.
 5. Copy the app's address from the top of the Render page (something like
    `https://njira-xxxx.onrender.com`). Set `NEXT_PUBLIC_BASE_URL` to exactly that in
    **Environment**, and save. Render redeploys. This address is what QR codes on labels point to.
 6. Open the address on your phone. Sign in with your number: the code shows on screen
    because `OTP_DEV_MODE` is on until WhatsApp is set up.
 
-### 4. Later: a proper domain
+### 4. Later: stop it falling asleep (about US$7/month)
+
+When carriers use it every day, go to the service in Render → **Settings → Instance Type**
+and pick **Starter**. Nothing else changes.
+
+### 5. Later: a proper domain
 
 Buy a domain (for example `njira.co.zw` or `njira.app`), add it under **Settings → Custom
 Domains** in Render, and change `NEXT_PUBLIC_BASE_URL` to it. Do this before printing many
 labels, because old labels keep pointing at the old address.
 
-### 5. Later: switch on WhatsApp
+### 6. Later: switch on WhatsApp
 
 Once Meta has approved the templates ([WHATSAPP_SETUP.md](WHATSAPP_SETUP.md)):
 
@@ -102,7 +118,7 @@ Once Meta has approved the templates ([WHATSAPP_SETUP.md](WHATSAPP_SETUP.md)):
 3. In Meta's webhook settings use `https://<your address>/api/whatsapp/webhook` and the
    `WHATSAPP_VERIFY_TOKEN` value Render generated (shown in **Environment**).
 
-**Important:** until step 5 is done, anyone who opens the address can sign in with any
+**Important:** until step 6 is done, anyone who opens the address can sign in with any
 number, because codes show on screen. That's fine for a closed test with a few carriers,
 but switch on WhatsApp before sharing the link widely.
 
@@ -112,7 +128,8 @@ but switch on WhatsApp before sharing the link widely.
   start without it, unless `NJIRA_ALLOW_FILE_STORE=true`.
 - Migrations live in `supabase/migrations/*.sql`. `npm run db:migrate` applies each file
   once, inside a transaction, and records it in `schema_migrations`. Render runs it before
-  each deploy (`preDeployCommand`). Add a new numbered file for each schema change; never
+  each start (in `startCommand`, because Render's pre-deploy command isn't available on the
+  free instance). A Postgres advisory lock stops two instances migrating at once. Add a new numbered file for each schema change; never
   edit an applied one.
 - Use the **Session pooler** (port 5432) or a direct connection. The client is created with
   `prepare: false`, so the Transaction pooler (port 6543) also works if you ever need it.
