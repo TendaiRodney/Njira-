@@ -77,8 +77,49 @@ export type Parcel = {
   payment: "paid" | "collect"; // paid at intake, or collect on delivery
   status: ParcelStatus;
   events: ParcelEvent[];
+  tripId: string | null;
+  /** Four-digit code the sender passes to the recipient; checked at hand-over. */
+  deliveryPin: string;
+  pod: ProofOfDelivery | null;
   createdAt: string;
 };
+
+export type ProofOfDelivery = {
+  receivedBy: string;
+  at: string;
+  pinVerified: boolean;
+  photo: string | null; // file name under data/uploads
+  cashCollected: boolean | null; // null when the fee was already paid
+};
+
+export const TRIP_STATUSES = [
+  { id: "loading", label: "Loading" },
+  { id: "departed", label: "On the road" },
+  { id: "at_border", label: "At Beitbridge" },
+  { id: "cleared", label: "Cleared customs" },
+  { id: "arrived", label: "Arrived, delivering" },
+] as const;
+export type TripStatus = (typeof TRIP_STATUSES)[number]["id"];
+
+export type Trip = {
+  id: string;
+  carrierId: string;
+  reference: string; // e.g. TRP-0107-ACH2231
+  lane: LaneId;
+  vehicleRegistration: string;
+  driverName: string;
+  departureDate: string; // YYYY-MM-DD
+  status: TripStatus;
+  createdAt: string;
+};
+
+export function tripStatusLabel(s: TripStatus): string {
+  return TRIP_STATUSES.find((x) => x.id === s)?.label ?? s;
+}
+
+export function laneLabel(id: string): string {
+  return LANES.find((l) => l.id === id)?.label ?? id;
+}
 
 export function statusLabel(s: ParcelStatus): string {
   return PARCEL_STATUSES.find((x) => x.id === s)?.label ?? s;

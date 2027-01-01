@@ -7,7 +7,9 @@ export function TopBar({ signedIn = true }: { signedIn?: boolean }) {
       <Link href={signedIn ? "/dashboard" : "/"} className="brand">NJIRA</Link>
       {signedIn ? (
         <nav>
-          <Link href="/parcels/new">New parcel</Link>
+          <Link href="/dashboard">Parcels</Link>
+          <Link href="/trips">Trips</Link>
+          <Link href="/scan">Scan</Link>
           <Link href="/profile">Profile</Link>
           <form action={signOut}>
             <button className="linkbtn" type="submit">Sign out</button>

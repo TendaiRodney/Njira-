@@ -106,8 +106,40 @@ dl.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .timeline li.done::before { background: var(--good); border-color: var(--good); }
 .timeline li.current::before { background: var(--accent); border-color: var(--accent); }
 
+.topbar nav { flex-wrap: wrap; justify-content: flex-end; }
+table.grid { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.grid th, table.grid td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--rule); }
+table.grid th { font-family: var(--mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+table.grid td .mono, table.grid td.mono { white-space: nowrap; }
+table.grid td.num, table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; }
+.steps form { display: contents; }
+.btn.small { min-height: 40px; padding: 8px 12px; font-size: .9rem; }
+.btn.current { outline: 2px solid var(--accent); outline-offset: 2px; background: var(--accent-soft); color: var(--ink); }
+.video { width: 100%; aspect-ratio: 1; max-width: 100%; object-fit: cover; background: #000; border-radius: var(--radius); }
+.result { padding: 14px; border-radius: var(--radius); font-weight: 600; }
+.result.ok { background: var(--good-soft); color: var(--good); }
+.result.bad { background: var(--warn-soft); color: var(--warn); }
+.pin { font-family: var(--mono); font-size: 2rem; letter-spacing: .3em; font-weight: 600; }
+.pod-photo { max-width: 100%; border-radius: var(--radius); border: 1px solid var(--rule); }
+
+/* Printable A4 manifest */
+.manifest { background: #fff; color: #000; padding: 16px; border: 1px solid var(--rule); font-size: .85rem; }
+.manifest h1 { font-size: 1.6rem; }
+.manifest table { border-collapse: collapse; width: 100%; }
+.manifest th, .manifest td { border: 1px solid #000; padding: 4px 6px; text-align: left; vertical-align: top; }
+.manifest th { background: #eee; font-size: .75rem; text-transform: uppercase; }
+.manifest .num { text-align: right; font-variant-numeric: tabular-nums; }
+.manifest .head { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 16px; margin: 10px 0; }
+.manifest .sign { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; margin-top: 32px; }
+.manifest .sign div { border-top: 1px solid #000; padding-top: 4px; }
+
+@page { size: A4; margin: 12mm; }
+@page label { size: 100mm 150mm; margin: 0; }
 @media print {
-  @page { size: 100mm 150mm; margin: 0; }
+  .label { page: label; }
+  .manifest { border: 0; padding: 0; }
   body { background: #fff; }
   .topbar, .no-print { display: none !important; }
   main { padding: 0; max-width: none; }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireCarrier } from "@/lib/session.ts";
 import { createParcel } from "@/lib/store.ts";
 import { newTrackingCode } from "@/lib/codes.ts";
+import { newDeliveryPin } from "@/lib/pin.ts";
 import { normalizePhone } from "@/lib/phone.ts";
 import { isCurrency, parseAmount } from "@/lib/money.ts";
 
@@ -54,6 +55,7 @@ export async function createParcelAction(_prev: ParcelFormState, form: FormData)
       declaredValue: { cents: declaredCents, currency: declaredCurrency },
       fee: { cents: feeCents, currency: feeCurrency },
       payment,
+      deliveryPin: newDeliveryPin(),
     },
     newTrackingCode,
   );

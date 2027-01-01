@@ -15,6 +15,17 @@ Johannesburg ⇄ Zimbabwe run. First slice of the MVP described in the
   paid now or collect on delivery.
 - **Printable label** (100 × 150 mm) with a QR code and a tracking code like `NJ-7KQ4XM`.
 - **Public tracking page** at `/t/<code>` that shows progress only, never phones, contents or values.
+- **Trips and load manifest**: start a trip (route, vehicle, driver, date), load parcels by
+  ticking them or scanning labels, and print an A4 consolidated cargo manifest with
+  declared values and totals for the clearing agent at Beitbridge.
+- **Scanning**: `/scan` reads label QR codes with the phone camera (Chrome on Android, via
+  the built-in BarcodeDetector) or takes a typed code, and moves each parcel to loaded,
+  at the border, cleared or out for delivery. Whole-trip buttons update every parcel at once.
+- **Proof of delivery**: each parcel gets a four-digit delivery PIN (not printed on the label)
+  that the sender passes to the recipient, with a WhatsApp share button. At hand-over the
+  driver enters the PIN, or takes a photo if the recipient has no PIN, and ticks cash collected
+  for collect-on-delivery parcels. Photos are shrunk on the phone before upload and only the
+  signed-in carrier can view them.
 
 ## Run it
 
@@ -38,9 +49,6 @@ Requires Node 22.18 or newer.
 
 ## Next
 
-1. Load manifest: group parcels into a trip, print a manifest for ZIMRA, scan labels to load.
-2. Status updates by scanning (loaded, at border, cleared, out for delivery) and proof of
-   delivery with photo and recipient code.
-3. WhatsApp/SMS updates to recipients (needs a provider, e.g. Africa's Talking or Twilio).
-4. Beitbridge queue reports from drivers, payment logging.
-5. Move to Supabase and deploy.
+1. WhatsApp/SMS updates to recipients (needs a provider, e.g. Africa's Talking or Twilio).
+2. Beitbridge queue reports from drivers, payment logging.
+3. Move to Supabase and deploy.

@@ -6,7 +6,9 @@ import { getParcel } from "@/lib/store.ts";
 import { baseUrl } from "@/lib/baseUrl.ts";
 import { formatMoney } from "@/lib/money.ts";
 import { formatPhone } from "@/lib/phone.ts";
-import { statusLabel } from "@/lib/types.ts";
+import { PARCEL_STATUSES, statusLabel } from "@/lib/types.ts";
+import { getTrip } from "@/lib/store.ts";
+import { DeliverForm } from "@/components/DeliverForm.tsx";
 import { TopBar } from "@/components/TopBar.tsx";
 import { PrintButton } from "@/components/PrintButton.tsx";
 
@@ -17,23 +19,32 @@ export default async function ParcelPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ new?: string }>;
+  searchParams: Promise<{ new?: string; delivered?: string }>;
 }) {
   const { user, carrier } = await requireCarrier();
   const { id } = await params;
-  const { new: isNew } = await searchParams;
+  const { new: isNew, delivered: justDelivered } = await searchParams;
   const parcel = await getParcel(user.id, id);
   if (!parcel) notFound();
 
   const trackUrl = `${await baseUrl()}/t/${parcel.trackingCode}`;
   const qr = await QRCode.toDataURL(trackUrl, { margin: 1, width: 320, errorCorrectionLevel: "M" });
   const created = new Date(parcel.createdAt);
+  const trip = parcel.tripId ? await getTrip(user.id, parcel.tripId) : null;
+  const feeText = formatMoney(parcel.fee.cents, parcel.fee.currency);
+  const shareText =
+    `Your parcel to ${parcel.recipient.name} in ${parcel.recipient.city} is with ${carrier.businessName}. ` +
+    `Track it: ${trackUrl}` +
+    (parcel.deliveryPin ? `\nThe recipient must give the driver this PIN at delivery: ${parcel.deliveryPin}` : "");
+  const waLink = `https://wa.me/${parcel.sender.phone.replace("+", "")}?text=${encodeURIComponent(shareText)}`;
+  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Harare" });
 
   return (
     <>
       <TopBar />
       <main>
-        {isNew && <p className="success no-print">Parcel saved. Print the label and stick it on the parcel.</p>}
+        {isNew && <p className="success no-print">Parcel saved. Print the label and stick it on the parcel, then send the sender the PIN.</p>}
+        {justDelivered && <p className="success no-print">Delivery recorded.</p>}
 
         <div className="row between no-print">
           <h1 className="mono">{parcel.trackingCode}</h1>
@@ -69,6 +80,57 @@ export default async function ParcelPage({
           <Link className="btn secondary" href="/parcels/new">Next parcel</Link>
         </div>
 
+        {parcel.deliveryPin && parcel.status !== "delivered" && (
+          <section className="card no-print">
+            <h2>Delivery PIN</h2>
+            <p className="pin">{parcel.deliveryPin}</p>
+            <p className="muted small">
+              Give this to the sender, not on the label. The sender passes it to {parcel.recipient.name}, who tells the driver at hand-over.
+            </p>
+            <a className="btn secondary" href={waLink} target="_blank" rel="noopener noreferrer">Send PIN and tracking link to sender on WhatsApp</a>
+          </section>
+        )}
+
+        <section className="card no-print">
+          <h2>Progress</h2>
+          {trip && <p className="small">On trip <a className="mono" href={`/trips/${trip.id}`}>{trip.reference}</a></p>}
+          <ol className="timeline">
+            {PARCEL_STATUSES.map((s, i) => {
+              const ev = parcel.events.find((e) => e.status === s.id);
+              const cur = PARCEL_STATUSES.findIndex((x) => x.id === parcel.status);
+              return (
+                <li key={s.id} className={i < cur ? "done" : i === cur ? "current" : ""}>
+                  <span>
+                    <b style={{ fontWeight: ev ? 600 : 400 }} className={ev ? "" : "muted"}>{s.label}</b>
+                    {ev && <><br /><span className="small muted">{when(ev.at)}{ev.note ? ` · ${ev.note}` : ""}</span></>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {parcel.pod ? (
+          <section className="card no-print">
+            <h2>Proof of delivery</h2>
+            <dl className="kv">
+              <dt>Collected by</dt><dd>{parcel.pod.receivedBy}</dd>
+              <dt>When</dt><dd>{when(parcel.pod.at)}</dd>
+              <dt>PIN</dt><dd>{parcel.pod.pinVerified ? <span className="pill ok">Checked</span> : <span className="pill expiring">Not given</span>}</dd>
+              {parcel.pod.cashCollected !== null && (
+                <><dt>Cash</dt><dd>{parcel.pod.cashCollected ? `${feeText} collected` : <span className="pill expired">Not collected</span>}</dd></>
+              )}
+            </dl>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {parcel.pod.photo && <img className="pod-photo" src={`/photos/${parcel.pod.photo}`} alt={`Delivery photo for ${parcel.trackingCode}`} />}
+          </section>
+        ) : (
+          <section className="card no-print">
+            <h2>Deliver</h2>
+            <DeliverForm parcelId={parcel.id} collect={parcel.payment === "collect"} feeText={feeText} hasPin={Boolean(parcel.deliveryPin)} />
+          </section>
+        )}
+
         <section className="card no-print">
           <h2>Details</h2>
           <dl className="kv">
@@ -79,7 +141,6 @@ export default async function ParcelPage({
             <dt>Fee</dt><dd>{formatMoney(parcel.fee.cents, parcel.fee.currency)} ({parcel.payment === "collect" ? "collect on delivery" : "paid"})</dd>
             <dt>Tracking link</dt><dd><a href={trackUrl}>{trackUrl}</a></dd>
           </dl>
-          <p className="muted small">Send the tracking link to the recipient on WhatsApp so they can follow the parcel. Automatic WhatsApp updates are coming next.</p>
         </section>
       </main>
     </>

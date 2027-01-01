@@ -1,9 +1,9 @@
 "use client";
 
-export function PrintButton() {
+export function PrintButton({ label = "Print label" }: { label?: string }) {
   return (
     <button type="button" className="btn" onClick={() => window.print()}>
-      Print label
+      {label}
     </button>
   );
 }
