@@ -10,13 +10,16 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/**/*.test.ts\"",
     "wa:templates": "node --env-file=.env.local scripts/whatsapp-templates.ts create",
-    "wa:status": "node --env-file=.env.local scripts/whatsapp-templates.ts status"
+    "wa:status": "node --env-file=.env.local scripts/whatsapp-templates.ts status",
+    "test:pg": "bash scripts/test-pg.sh",
+    "db:migrate": "node scripts/migrate.ts"
   },
   "engines": {
     "node": ">=22.18"
   },
   "dependencies": {
     "next": "^16.5.3",
+    "postgres": "^4.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
