@@ -11,6 +11,7 @@ import { getTrip, listMessages, listPayments } from "@/lib/store.ts";
 import { PaymentForm } from "@/components/PaymentForm.tsx";
 import { paymentStatus } from "@/lib/payments.ts";
 import { methodLabel } from "@/lib/types.ts";
+import { messagePill } from "@/lib/messageStatus.ts";
 import { DeliverForm } from "@/components/DeliverForm.tsx";
 import { TopBar } from "@/components/TopBar.tsx";
 import { PrintButton } from "@/components/PrintButton.tsx";
@@ -174,17 +175,16 @@ export default async function ParcelPage({
               {messages.map((m) => (
                 <li key={m.id} style={{ padding: "8px 0" }}>
                   <span className="muted">To {formatPhone(m.to)} · {when(m.createdAt)} · </span>
-                  <span className={`pill ${m.status === "sent" ? "ok" : m.status === "failed" ? "expired" : "expiring"}`}>
-                    {m.status === "sent" && m.provider === "test" ? "Test only" : m.status}
-                  </span>
+                  <span className={`pill ${messagePill(m).cls}`}>{messagePill(m).label}</span>
                   <br />
                   {m.body}
+                  {m.error && <><br /><span className="small" style={{ color: "var(--warn)" }}>{m.error}</span></>}
                 </li>
               ))}
             </ul>
           )}
           {messages.some((m) => m.provider === "test") && (
-            <p className="muted small">SMS and WhatsApp aren't connected yet, so these messages show what would be sent. Use the WhatsApp button above to send the PIN yourself for now.</p>
+            <p className="muted small">WhatsApp isn't switched on yet, so these messages show what would be sent. Use the WhatsApp button above to send the PIN yourself for now.</p>
           )}
         </section>
 

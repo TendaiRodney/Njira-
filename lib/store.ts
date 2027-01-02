@@ -36,6 +36,11 @@ async function load(): Promise<Db> {
       p.pod ??= null;
       p.deliveryPin ??= "";
     }
+    for (const m of db.messages) {
+      m.template ??= null;
+      m.providerMessageId ??= null;
+      m.attempts ??= 0;
+    }
     return db;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return structuredClone(EMPTY);
@@ -173,8 +178,9 @@ function enqueue(db: Db, p: Parcel, event: ParcelStatus) {
   const base = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
   for (const d of messagesFor(event, p, carrier?.businessName ?? "your carrier", base)) {
     db.messages.push({
-      id: randomUUID(), carrierId: p.carrierId, parcelId: p.id, to: d.to, kind: d.kind, body: d.body,
-      status: "queued", provider: null, error: null, createdAt: new Date().toISOString(), sentAt: null,
+      id: randomUUID(), carrierId: p.carrierId, parcelId: p.id, to: d.to, kind: d.kind, body: d.body, template: d.template,
+      status: "queued", provider: null, providerMessageId: null, attempts: 0, error: null,
+      createdAt: new Date().toISOString(), sentAt: null,
     });
   }
 }
@@ -300,19 +306,47 @@ export function takeQueuedMessages(limit = 50) {
   return read((db) => db.messages.filter((m) => m.status === "queued").slice(0, limit));
 }
 
-export function markMessage(id: string, result: { ok: true; provider: string } | { ok: false; provider: string; error: string }) {
+export type SendOutcome =
+  | { ok: true; provider: string; providerMessageId?: string }
+  | { ok: false; provider: string; error: string; retry?: boolean };
+
+const MAX_ATTEMPTS = 5;
+
+export function markMessage(id: string, result: SendOutcome) {
   return mutate((db) => {
     const m = db.messages.find((x) => x.id === id);
     if (!m) return;
     m.provider = result.provider;
+    m.attempts = (m.attempts ?? 0) + 1;
     if (result.ok) {
       m.status = "sent";
       m.sentAt = new Date().toISOString();
+      m.providerMessageId = result.providerMessageId ?? null;
       m.error = null;
     } else {
-      m.status = "failed";
       m.error = result.error;
+      // Network trouble or a provider outage: leave it queued for the next run.
+      m.status = result.retry && m.attempts < MAX_ATTEMPTS ? "queued" : "failed";
     }
+  });
+}
+
+const STATUS_RANK = { queued: 0, sent: 1, delivered: 2, read: 3, failed: 4 } as const;
+
+/** Applies a delivery receipt from the provider. Receipts can arrive late, twice or out of order. */
+export function applyDeliveryReceipt(providerMessageId: string, status: "sent" | "delivered" | "read" | "failed", error?: string) {
+  return mutate((db) => {
+    const m = db.messages.find((x) => x.providerMessageId === providerMessageId);
+    if (!m) return false;
+    if (status === "failed") {
+      if (m.status !== "read" && m.status !== "delivered") {
+        m.status = "failed";
+        m.error = error ?? "Not delivered";
+      }
+    } else if (m.status !== "failed" && STATUS_RANK[status] > STATUS_RANK[m.status]) {
+      m.status = status;
+    }
+    return true;
   });
 }
 

@@ -6,6 +6,7 @@ import { newOtp } from "@/lib/codes.ts";
 import { hashOtp } from "@/lib/token.ts";
 import { bumpOtpAttempts, deleteOtp, findOrCreateUserByPhone, getOtp, putOtp } from "@/lib/store.ts";
 import { endSession, secret, startSession } from "@/lib/session.ts";
+import { sender } from "@/lib/messaging.ts";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const RESEND_AFTER_MS = 30 * 1000;
@@ -46,9 +47,10 @@ export async function requestCode(prev: LoginState, form: FormData): Promise<Log
     createdAt: new Date().toISOString(),
   });
 
-  // TODO: send by SMS or WhatsApp once a provider is chosen (e.g. Africa's Talking, Twilio).
+  const sent = await sender().sendLoginCode(parsed.e164, code).catch(() => false);
+  if (sent) return { step: "code", phone: parsed.e164 };
   if (devMode()) return { step: "code", phone: parsed.e164, devCode: code };
-  return { step: "code", phone: parsed.e164 };
+  return { step: "phone", error: "We couldn't send a code to that number on WhatsApp. Check the number has WhatsApp and try again." };
 }
 
 export async function verifyCode(prev: LoginState, form: FormData): Promise<LoginState> {

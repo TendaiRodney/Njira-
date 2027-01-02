@@ -134,8 +134,12 @@ export type OutboundMessage = {
   to: string; // E.164
   kind: MessageKind;
   body: string;
-  status: "queued" | "sent" | "failed";
-  provider: string | null; // which sender delivered it, e.g. "test"
+  template: import("./templates.ts").TemplateRef | null;
+  // queued → sent (accepted by the provider) → delivered → read, or failed at any point
+  status: "queued" | "sent" | "delivered" | "read" | "failed";
+  provider: string | null; // which sender handled it, e.g. "test" or "whatsapp"
+  providerMessageId: string | null; // WhatsApp message id (wamid), used to match delivery receipts
+  attempts: number;
   error: string | null;
   createdAt: string;
   sentAt: string | null;

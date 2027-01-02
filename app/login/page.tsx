@@ -15,7 +15,7 @@ export default async function LoginPage() {
         <div className="card">
           <span className="eyebrow">For carriers and omalayitsha</span>
           <h1>Sign in with your phone</h1>
-          <p className="muted">We send a six-digit code to your phone. No password to remember.</p>
+          <p className="muted">We send a six-digit code to your WhatsApp. No password to remember.</p>
           <LoginForm />
         </div>
         <ServiceWorker clearPages />
